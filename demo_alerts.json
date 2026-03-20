@@ -1,0 +1,424 @@
+{
+  "alerts": [
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:45:23.123Z",
+        "rule": {
+          "id": 5710,
+          "level": 15,
+          "description": "Possible rootkit activity detected",
+          "mitre": {
+            "tactic": ["persistence", "privilege_escalation"]
+          }
+        },
+        "agent": {
+          "id": "001",
+          "name": "prod-db-01",
+          "ip": "192.168.1.50"
+        },
+        "data": {
+          "srcip": "203.0.113.45"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:40:12.456Z",
+        "rule": {
+          "id": 5720,
+          "level": 14,
+          "description": "Kernel module loaded without proper signature",
+          "mitre": {
+            "tactic": ["persistence"]
+          }
+        },
+        "agent": {
+          "id": "001",
+          "name": "prod-db-01",
+          "ip": "192.168.1.50"
+        },
+        "data": {
+          "srcip": "203.0.113.45"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:35:01.789Z",
+        "rule": {
+          "id": 5503,
+          "level": 13,
+          "description": "Malware detected by ClamAV scanner",
+          "mitre": {
+            "tactic": ["execution"]
+          }
+        },
+        "agent": {
+          "id": "002",
+          "name": "web-srv-03",
+          "ip": "192.168.1.51"
+        },
+        "data": {
+          "srcip": "198.51.100.50"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:30:55.234Z",
+        "rule": {
+          "id": 40111,
+          "level": 12,
+          "description": "Sudo command run with privilege escalation",
+          "mitre": {
+            "tactic": ["privilege_escalation"]
+          }
+        },
+        "agent": {
+          "id": "003",
+          "name": "app-server-02",
+          "ip": "192.168.1.52"
+        },
+        "data": {
+          "srcip": "192.168.1.100"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:25:33.567Z",
+        "rule": {
+          "id": 5716,
+          "level": 12,
+          "description": "Multiple SSH authentication failures detected",
+          "mitre": {
+            "tactic": ["credential_access"]
+          }
+        },
+        "agent": {
+          "id": "001",
+          "name": "prod-db-01",
+          "ip": "192.168.1.50"
+        },
+        "data": {
+          "srcip": "203.0.113.120"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:20:14.891Z",
+        "rule": {
+          "id": 20107,
+          "level": 11,
+          "description": "File integrity monitoring alert - unauthorized modification",
+          "mitre": {
+            "tactic": ["defense_evasion"]
+          }
+        },
+        "agent": {
+          "id": "002",
+          "name": "web-srv-03",
+          "ip": "192.168.1.51"
+        },
+        "data": {
+          "srcip": "192.168.1.51"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:15:22.345Z",
+        "rule": {
+          "id": 4624,
+          "level": 10,
+          "description": "Port scan activity detected from external source",
+          "mitre": {
+            "tactic": ["reconnaissance"]
+          }
+        },
+        "agent": {
+          "id": "004",
+          "name": "fw-gateway-01",
+          "ip": "192.168.1.1"
+        },
+        "data": {
+          "srcip": "203.0.113.88"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:10:09.678Z",
+        "rule": {
+          "id": 100002,
+          "level": 9,
+          "description": "Suspicious process execution detected",
+          "mitre": {
+            "tactic": ["execution"]
+          }
+        },
+        "agent": {
+          "id": "003",
+          "name": "app-server-02",
+          "ip": "192.168.1.52"
+        },
+        "data": {
+          "srcip": "192.168.1.52"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:05:43.123Z",
+        "rule": {
+          "id": 5505,
+          "level": 8,
+          "description": "Suspicious connection attempt to command and control server",
+          "mitre": {
+            "tactic": ["command_and_control"]
+          }
+        },
+        "agent": {
+          "id": "005",
+          "name": "endpoint-05",
+          "ip": "192.168.1.100"
+        },
+        "data": {
+          "srcip": "203.0.113.200"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T17:00:27.456Z",
+        "rule": {
+          "id": 40105,
+          "level": 7,
+          "description": "Unusual network activity on restricted port",
+          "mitre": {
+            "tactic": ["command_and_control"]
+          }
+        },
+        "agent": {
+          "id": "004",
+          "name": "fw-gateway-01",
+          "ip": "192.168.1.1"
+        },
+        "data": {
+          "srcip": "203.0.113.99"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:55:14.789Z",
+        "rule": {
+          "id": 5706,
+          "level": 12,
+          "description": "SSH brute force attack detected",
+          "mitre": {
+            "tactic": ["credential_access"]
+          }
+        },
+        "agent": {
+          "id": "001",
+          "name": "prod-db-01",
+          "ip": "192.168.1.50"
+        },
+        "data": {
+          "srcip": "203.0.113.77"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:50:02.234Z",
+        "rule": {
+          "id": 200005,
+          "level": 6,
+          "description": "Web application error detected",
+          "mitre": {
+            "tactic": []
+          }
+        },
+        "agent": {
+          "id": "002",
+          "name": "web-srv-03",
+          "ip": "192.168.1.51"
+        },
+        "data": {
+          "srcip": "203.0.113.150"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:45:33.567Z",
+        "rule": {
+          "id": 20106,
+          "level": 11,
+          "description": "File integrity alert - sensitive binary modified",
+          "mitre": {
+            "tactic": ["defense_evasion"]
+          }
+        },
+        "agent": {
+          "id": "001",
+          "name": "prod-db-01",
+          "ip": "192.168.1.50"
+        },
+        "data": {
+          "srcip": "192.168.1.50"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:40:18.891Z",
+        "rule": {
+          "id": 40112,
+          "level": 11,
+          "description": "Privilege escalation attempt via environment variable manipulation",
+          "mitre": {
+            "tactic": ["privilege_escalation"]
+          }
+        },
+        "agent": {
+          "id": "003",
+          "name": "app-server-02",
+          "ip": "192.168.1.52"
+        },
+        "data": {
+          "srcip": "192.168.1.52"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:35:55.345Z",
+        "rule": {
+          "id": 5507,
+          "level": 10,
+          "description": "SQL injection attempt detected",
+          "mitre": {
+            "tactic": ["execution"]
+          }
+        },
+        "agent": {
+          "id": "002",
+          "name": "web-srv-03",
+          "ip": "192.168.1.51"
+        },
+        "data": {
+          "srcip": "203.0.113.222"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:30:22.678Z",
+        "rule": {
+          "id": 5704,
+          "level": 13,
+          "description": "Ransomware behavior detected - multiple file encryption",
+          "mitre": {
+            "tactic": ["impact"]
+          }
+        },
+        "agent": {
+          "id": "005",
+          "name": "endpoint-05",
+          "ip": "192.168.1.100"
+        },
+        "data": {
+          "srcip": "192.168.1.100"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:25:09.123Z",
+        "rule": {
+          "id": 4625,
+          "level": 9,
+          "description": "Lateral movement attempt detected",
+          "mitre": {
+            "tactic": ["lateral_movement"]
+          }
+        },
+        "agent": {
+          "id": "004",
+          "name": "fw-gateway-01",
+          "ip": "192.168.1.1"
+        },
+        "data": {
+          "srcip": "192.168.1.52"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:20:44.456Z",
+        "rule": {
+          "id": 200004,
+          "level": 8,
+          "description": "Unauthorized access attempt to administrative console",
+          "mitre": {
+            "tactic": ["credential_access"]
+          }
+        },
+        "agent": {
+          "id": "003",
+          "name": "app-server-02",
+          "ip": "192.168.1.52"
+        },
+        "data": {
+          "srcip": "203.0.113.111"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:15:17.789Z",
+        "rule": {
+          "id": 5506,
+          "level": 12,
+          "description": "Trojan horse signature detected",
+          "mitre": {
+            "tactic": ["execution", "persistence"]
+          }
+        },
+        "agent": {
+          "id": "005",
+          "name": "endpoint-05",
+          "ip": "192.168.1.100"
+        },
+        "data": {
+          "srcip": "203.0.113.133"
+        }
+      }
+    },
+    {
+      "_source": {
+        "timestamp": "2026-03-20T16:10:02.234Z",
+        "rule": {
+          "id": 4699,
+          "level": 10,
+          "description": "Process injection attack detected",
+          "mitre": {
+            "tactic": ["defense_evasion", "execution"]
+          }
+        },
+        "agent": {
+          "id": "002",
+          "name": "web-srv-03",
+          "ip": "192.168.1.51"
+        },
+        "data": {
+          "srcip": "192.168.1.51"
+        }
+      }
+    }
+  ]
+}
