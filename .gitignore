@@ -42,6 +42,16 @@ MANIFEST
 # Reports
 wazuh_report_*.html
 
+# Alert history database
+*.db
+*.sqlite
+*.sqlite3
+
+# Test / coverage artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
 # Logs
 *.log
 logs/

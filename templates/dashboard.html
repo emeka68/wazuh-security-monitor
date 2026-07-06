@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wazuh Security Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+               background: #0f1419; color: #e0e0e0; line-height: 1.6; }
+        .container { max-width: 1300px; margin: 0 auto; padding: 20px; }
+        header { background: linear-gradient(135deg, #1a1f2e 0%, #16202a 100%);
+                 padding: 24px 30px; border-radius: 8px; margin-bottom: 24px;
+                 border-left: 4px solid #0066cc; display: flex; justify-content: space-between;
+                 align-items: center; flex-wrap: wrap; gap: 10px; }
+        h1 { color: #00d4ff; font-size: 26px; }
+        .subtitle { color: #888; font-size: 12px; }
+        .section { background: #1a1f2e; padding: 22px; margin-bottom: 20px;
+                   border-radius: 8px; border-left: 4px solid #0066cc; }
+        .section h2 { color: #00d4ff; margin-bottom: 15px; font-size: 18px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+                      gap: 15px; }
+        .stat-card { background: #0f1419; padding: 16px; border-radius: 6px;
+                     border-left: 3px solid #0066cc; }
+        .stat-value { font-size: 30px; font-weight: bold; color: #00d4ff; }
+        .stat-label { color: #888; font-size: 12px; margin-top: 4px; }
+        .critical { border-left-color: #ff3333; } .critical .stat-value { color: #ff3333; }
+        .high { border-left-color: #ff9900; } .high .stat-value { color: #ff9900; }
+        .medium { border-left-color: #ffcc00; } .medium .stat-value { color: #ffcc00; }
+        .low { border-left-color: #66cc00; } .low .stat-value { color: #66cc00; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th { background: #0f1419; padding: 11px; text-align: left; color: #00d4ff;
+             border-bottom: 1px solid #333; font-weight: 600; position: sticky; top: 0; }
+        td { padding: 9px 11px; border-bottom: 1px solid #262d38; font-size: 13px; }
+        tr:hover { background: #0f1419; }
+        .badge { padding: 3px 8px; border-radius: 3px; font-size: 11px; font-weight: bold; }
+        .b-Critical { background: #ff3333; color: #fff; }
+        .b-High { background: #ff9900; color: #fff; }
+        .b-Medium { background: #ffcc00; color: #000; }
+        .b-Low { background: #66cc00; color: #000; }
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
+        .trend-bar { display: flex; align-items: flex-end; gap: 8px; height: 140px;
+                     padding-top: 10px; }
+        .trend-col { flex: 1; display: flex; flex-direction: column; align-items: center;
+                     justify-content: flex-end; height: 100%; }
+        .trend-fill { width: 70%; background: linear-gradient(180deg, #00d4ff, #0066cc);
+                      border-radius: 3px 3px 0 0; min-height: 2px; }
+        .trend-label { color: #888; font-size: 10px; margin-top: 6px; }
+        .trend-count { color: #00d4ff; font-size: 11px; margin-bottom: 4px; }
+        #search { width: 100%; padding: 10px; background: #0f1419; border: 1px solid #333;
+                  border-radius: 6px; color: #e0e0e0; margin-bottom: 12px; }
+        footer { text-align: center; color: #666; font-size: 12px; margin: 24px 0; }
+        .empty { color: #888; padding: 16px; text-align: center; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>🛡️ Wazuh Security Dashboard</h1>
+            <div class="subtitle">Live alert history &middot; {{ counts.get('total', 0) }} alerts stored</div>
+        </div>
+        <div class="subtitle">Auto-refreshes every 60s</div>
+    </header>
+
+    <div class="section">
+        <h2>Alert Summary</h2>
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-value">{{ counts.get('total', 0) }}</div><div class="stat-label">Total</div></div>
+            <div class="stat-card critical"><div class="stat-value">{{ counts.get('Critical', 0) }}</div><div class="stat-label">Critical</div></div>
+            <div class="stat-card high"><div class="stat-value">{{ counts.get('High', 0) }}</div><div class="stat-label">High</div></div>
+            <div class="stat-card medium"><div class="stat-value">{{ counts.get('Medium', 0) }}</div><div class="stat-label">Medium</div></div>
+            <div class="stat-card low"><div class="stat-value">{{ counts.get('Low', 0) }}</div><div class="stat-label">Low</div></div>
+        </div>
+    </div>
+
+    <div class="two-col">
+        <div class="section">
+            <h2>7-Day Trend</h2>
+            {% set maxc = (trend | map(attribute='count') | max) if trend else 1 %}
+            {% if trend %}
+            <div class="trend-bar">
+                {% for d in trend %}
+                <div class="trend-col">
+                    <div class="trend-count">{{ d.count }}</div>
+                    <div class="trend-fill" style="height: {{ (d.count / maxc * 100) if maxc else 0 }}%"></div>
+                    <div class="trend-label">{{ d.day[5:] }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}<div class="empty">No trend data yet.</div>{% endif %}
+        </div>
+
+        <div class="section">
+            <h2>Top Affected Agents</h2>
+            {% if top_agents %}
+            <table>
+                <thead><tr><th>Agent</th><th>Alerts</th></tr></thead>
+                <tbody>
+                {% for a in top_agents %}
+                    <tr><td>{{ a.agent_name }}</td><td><strong>{{ a.count }}</strong></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% else %}<div class="empty">No agents yet.</div>{% endif %}
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>Recent Alerts</h2>
+        <input type="text" id="search" placeholder="Filter by rule, agent, severity, or source IP…"
+               onkeyup="filterTable()">
+        {% if alerts %}
+        <table id="alerts-table">
+            <thead>
+                <tr><th>Severity</th><th>Rule</th><th>Agent</th><th>Source IP</th><th>Timestamp</th></tr>
+            </thead>
+            <tbody>
+            {% for a in alerts %}
+                <tr>
+                    <td><span class="badge b-{{ a.severity }}">{{ a.severity }}</span></td>
+                    <td><strong>[{{ a.rule_id }}]</strong> {{ a.rule_description }}</td>
+                    <td>{{ a.agent_name }}</td>
+                    <td>{{ a.source_ip or '—' }}</td>
+                    <td>{{ a.timestamp }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty">No alerts stored yet. Run <code>python monitor.py --demo --once</code> to populate the database.</div>
+        {% endif %}
+    </div>
+
+    <footer>Wazuh Security Monitor &middot; Professional SIEM &amp; XDR Integration</footer>
+</div>
+
+<script>
+    function filterTable() {
+        const q = document.getElementById('search').value.toLowerCase();
+        document.querySelectorAll('#alerts-table tbody tr').forEach(function (row) {
+            row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+        });
+    }
+    setTimeout(function () { window.location.reload(); }, 60000);
+</script>
+</body>
+</html>

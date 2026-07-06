@@ -1,0 +1,66 @@
+"""Tests for Notifier rate limiting and channel dispatch (no network)."""
+
+import os
+import sys
+from datetime import datetime, timedelta
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+from notifier import Notifier
+
+
+def _alert(rule_id='1001', severity='Critical'):
+    return {
+        'rule_id': rule_id,
+        'rule_description': 'test',
+        'agent_name': 'host-1',
+        'agent_ip': '192.168.1.5',
+        'source_ip': '10.0.0.1',
+        'severity': severity,
+        'level': 15,
+        'timestamp': '2026-07-06T12:00:00Z',
+        'threats': ['rootkit_indicator'],
+        'mitre_tactics': ['Persistence'],
+    }
+
+
+def test_should_notify_first_time():
+    n = Notifier()
+    assert n._should_notify('1001') is True
+
+
+def test_rate_limit_blocks_repeat():
+    n = Notifier(rate_limit_hours=1)
+    n.last_notifications['1001'] = datetime.utcnow()
+    assert n._should_notify('1001') is False
+
+
+def test_rate_limit_expires():
+    n = Notifier(rate_limit_hours=1)
+    n.last_notifications['1001'] = datetime.utcnow() - timedelta(hours=2)
+    assert n._should_notify('1001') is True
+
+
+def test_unconfigured_channels_are_noops():
+    # No env vars => every channel should decline gracefully, returning False
+    n = Notifier()
+    n.telegram_token = n.telegram_chat_id = None
+    n.slack_webhook = None
+    n.generic_webhook = None
+    n.smtp_host = None
+    n.email_to = []
+    alert = _alert()
+    assert n.send_telegram(alert) is False
+    assert n.send_slack(alert) is False
+    assert n.send_email(alert) is False
+    assert n.send_webhook(alert) is False
+
+
+def test_notify_skips_low_severity(monkeypatch):
+    n = Notifier()
+    sent = []
+    monkeypatch.setattr(n, 'send_telegram', lambda a: sent.append(a) or True)
+    n.telegram_token = 'x'
+    stats = n.notify_critical_alerts([_alert(severity='Low')], channels=['telegram'])
+    assert stats['telegram'] == 0
+    assert sent == []

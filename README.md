@@ -9,9 +9,11 @@ A production-ready Python tool that integrates with Wazuh (open-source SIEM/XDR)
 
 - 🔍 **Fetch & Process** security alerts with severity scoring
 - 📊 **Generate Reports** with HTML and text summaries
-- 🔔 **Send Notifications** via Telegram and Slack
+- 🔔 **Send Notifications** via Telegram, Slack, Email, and generic webhooks
 - 🎯 **Identify Threats** using pattern matching and MITRE ATT&CK tactics
 - 📈 **Track Metrics** across agents, rules, and threat types
+- 🗄️ **Persist History** to a SQLite database with cross-run deduplication
+- 🖥️ **Web Dashboard** for live alert history, trends, and search
 - 🚀 **Run as Daemon** with configurable monitoring intervals
 
 Perfect for security teams, incident responders, and Upwork portfolios.
@@ -149,8 +151,31 @@ Options:
   --min-severity TEXT       Low, Medium, High, or Critical (default: Medium)
   --demo                    Use demo alerts (offline mode)
   --no-verify-ssl           Disable SSL verification
+  --no-db                   Disable persisting alerts to the history database
+  --db-path TEXT            Path to the SQLite history database
   --help                    Show this message and exit
 ```
+
+### Web Dashboard
+
+Every monitoring run stores processed alerts in a local SQLite database
+(`wazuh_alerts.db` by default). Launch the dashboard to browse them live:
+
+```bash
+python dashboard.py                 # http://127.0.0.1:5000
+python dashboard.py --port 8080
+python dashboard.py --db-path /path/to/wazuh_alerts.db
+```
+
+The dashboard shows severity counts, a 7-day trend, top affected agents, and a
+searchable table of recent alerts. It also exposes a small JSON API:
+
+| Endpoint | Description |
+|----------|-------------|
+| `GET /` | HTML dashboard |
+| `GET /api/summary` | Severity counts, trend, and top agents |
+| `GET /api/alerts?limit=100&severity=High` | Recent alerts as JSON |
+| `GET /healthz` | Health check with stored-alert count |
 
 ### Typical Workflows
 
@@ -180,7 +205,9 @@ python monitor.py --interval 5 --min-severity critical
 | `wazuh_client.py` | REST API client with JWT auth, token refresh, retries |
 | `alert_processor.py` | Alert ingestion, severity scoring, threat detection, grouping |
 | `threat_reporter.py` | HTML/text report generation with Jinja2 templates |
-| `notifier.py` | Telegram and Slack notifications with rate limiting |
+| `notifier.py` | Telegram, Slack, Email, and webhook notifications with rate limiting |
+| `database.py` | SQLite alert-history store with dedup, trends, and aggregation |
+| `dashboard.py` | Flask web dashboard + JSON API over the history database |
 | `monitor.py` | Main daemon orchestrating all components |
 
 ### Data Flow
@@ -294,6 +321,17 @@ Agent: prod-db-01 | Source: 203.0.113.45
 
 Rich formatted attachments with color-coded severity.
 
+### Email (SMTP)
+
+Plain-text alerts to one or more recipients via any SMTP server (Gmail,
+Office 365, self-hosted). Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+`SMTP_PASSWORD`, `EMAIL_FROM`, and a comma-separated `EMAIL_TO`.
+
+### Generic Webhook
+
+POSTs the alert as JSON to any endpoint (`WEBHOOK_URL`) — PagerDuty Events API,
+Microsoft Teams, or a custom integration.
+
 ### Rate Limiting
 
 - Max 1 notification per rule per hour (configurable)
@@ -397,11 +435,26 @@ python monitor.py --once --no-verify-ssl
 
 ---
 
+## Testing
+
+The project ships with a `pytest` suite covering alert processing, severity
+scoring, threat detection, the SQLite history layer, and notifier rate limiting.
+
+```bash
+pip install -r requirements.txt
+python -m pytest -q
+```
+
+GitHub Actions runs the suite plus a demo smoke test on Python 3.9–3.12 for
+every push and pull request (see `.github/workflows/ci.yml`).
+
+---
+
 ## Contributing
 
 Pull requests welcome. Please ensure:
 - Code follows PEP 8
-- All tests pass
+- All tests pass (`python -m pytest`)
 - Documentation is updated
 
 ---
@@ -422,10 +475,12 @@ MIT License - See LICENSE file for details
 
 ## Roadmap
 
-- [ ] Database support (PostgreSQL, SQLite) for alert history
-- [ ] Web dashboard with real-time alerts
-- [ ] Email notifications
-- [ ] PagerDuty integration
+- [x] Database support (SQLite) for alert history
+- [x] Web dashboard with live alerts, trends, and search
+- [x] Email (SMTP) notifications
+- [x] Generic webhook channel (PagerDuty / Teams / custom)
+- [x] Automated test suite + GitHub Actions CI
+- [ ] PostgreSQL backend option for large deployments
 - [ ] Custom detection rules
 - [ ] Alert correlation engine
 - [ ] Python API client package (PyPI)

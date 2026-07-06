@@ -8,8 +8,12 @@ Sends critical and high severity alerts with rate limiting to prevent spam.
 """
 
 import os
+import ssl
+import smtplib
 import logging
 import requests
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 from collections import defaultdict
@@ -30,7 +34,19 @@ class Notifier:
         self.telegram_token = os.getenv('TELEGRAM_BOT_TOKEN')
         self.telegram_chat_id = os.getenv('TELEGRAM_CHAT_ID')
         self.slack_webhook = os.getenv('SLACK_WEBHOOK_URL')
-        
+        self.generic_webhook = os.getenv('WEBHOOK_URL')
+
+        # Email / SMTP configuration
+        self.smtp_host = os.getenv('SMTP_HOST')
+        self.smtp_port = int(os.getenv('SMTP_PORT', '587'))
+        self.smtp_user = os.getenv('SMTP_USER')
+        self.smtp_password = os.getenv('SMTP_PASSWORD')
+        self.email_from = os.getenv('EMAIL_FROM', self.smtp_user)
+        self.email_to = [
+            addr.strip() for addr in os.getenv('EMAIL_TO', '').split(',')
+            if addr.strip()
+        ]
+
         self.rate_limit_hours = rate_limit_hours
         self.last_notifications = defaultdict(lambda: None)  # rule_id -> datetime
     
@@ -204,6 +220,109 @@ Time: `{alert['timestamp']}`
             logger.error(f"Failed to send Slack notification: {e}")
             return False
     
+    def send_email(self, alert: Dict) -> bool:
+        """
+        Send an alert via SMTP email.
+
+        Args:
+            alert: Processed alert dictionary
+
+        Returns:
+            Success status
+        """
+        if not self.smtp_host or not self.email_to:
+            logger.warning("Email/SMTP not configured")
+            return False
+
+        if not self._should_notify(alert['rule_id']):
+            logger.debug(f"Rate limited email for rule {alert['rule_id']}")
+            return False
+
+        subject = f"[{alert['severity'].upper()}] Wazuh Alert: {alert['rule_description'][:80]}"
+
+        body_lines = [
+            f"Severity:     {alert['severity']} (level {alert['level']})",
+            f"Rule:         [{alert['rule_id']}] {alert['rule_description']}",
+            f"Agent:        {alert['agent_name']} ({alert.get('agent_ip', 'n/a')})",
+            f"Source IP:    {alert['source_ip'] or 'N/A'}",
+            f"Timestamp:    {alert['timestamp']}",
+        ]
+        if alert['threats']:
+            body_lines.append(
+                "Threats:      " +
+                ', '.join(t.replace('_', ' ').title() for t in alert['threats'])
+            )
+        if alert['mitre_tactics']:
+            body_lines.append("MITRE:        " + ', '.join(alert['mitre_tactics']))
+        body = "\n".join(body_lines)
+
+        message = MIMEMultipart()
+        message['Subject'] = subject
+        message['From'] = self.email_from
+        message['To'] = ', '.join(self.email_to)
+        message.attach(MIMEText(body, 'plain'))
+
+        try:
+            context = ssl.create_default_context()
+            with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=15) as server:
+                server.starttls(context=context)
+                if self.smtp_user and self.smtp_password:
+                    server.login(self.smtp_user, self.smtp_password)
+                server.sendmail(self.email_from, self.email_to, message.as_string())
+
+            self.last_notifications[alert['rule_id']] = datetime.utcnow()
+            logger.info(f"Email notification sent for alert {alert['rule_id']}")
+            return True
+
+        except (smtplib.SMTPException, OSError) as e:
+            logger.error(f"Failed to send email notification: {e}")
+            return False
+
+    def send_webhook(self, alert: Dict) -> bool:
+        """
+        POST an alert as JSON to a generic webhook (e.g. PagerDuty Events API,
+        Microsoft Teams, or a custom endpoint).
+
+        Args:
+            alert: Processed alert dictionary
+
+        Returns:
+            Success status
+        """
+        if not self.generic_webhook:
+            logger.warning("Generic webhook not configured")
+            return False
+
+        if not self._should_notify(alert['rule_id']):
+            logger.debug(f"Rate limited webhook for rule {alert['rule_id']}")
+            return False
+
+        payload = {
+            'severity': alert['severity'],
+            'level': alert['level'],
+            'rule_id': alert['rule_id'],
+            'rule_description': alert['rule_description'],
+            'agent_name': alert['agent_name'],
+            'agent_ip': alert.get('agent_ip', ''),
+            'source_ip': alert['source_ip'],
+            'timestamp': alert['timestamp'],
+            'threats': alert['threats'],
+            'mitre_tactics': alert['mitre_tactics'],
+        }
+
+        try:
+            response = requests.post(self.generic_webhook, json=payload, timeout=10)
+            if response.status_code in (200, 201, 202, 204):
+                self.last_notifications[alert['rule_id']] = datetime.utcnow()
+                logger.info(f"Webhook notification sent for alert {alert['rule_id']}")
+                return True
+            logger.error(f"Webhook error: {response.status_code}")
+            return False
+
+        except requests.exceptions.RequestException as e:
+            logger.error(f"Failed to send webhook notification: {e}")
+            return False
+
     def notify_critical_alerts(self, alerts: List[Dict], channels: List[str] = None) -> Dict[str, int]:
         """
         Send notifications for critical alerts.
@@ -221,21 +340,33 @@ Time: `{alert['timestamp']}`
                 channels.append('telegram')
             if self.slack_webhook:
                 channels.append('slack')
-        
-        stats = {'telegram': 0, 'slack': 0, 'skipped': 0}
-        
+            if self.smtp_host and self.email_to:
+                channels.append('email')
+            if self.generic_webhook:
+                channels.append('webhook')
+
+        stats = {'telegram': 0, 'slack': 0, 'email': 0, 'webhook': 0, 'skipped': 0}
+
         for alert in alerts:
             if alert['severity'] not in ['Critical', 'High']:
                 continue
-            
+
             if 'telegram' in channels:
                 if self.send_telegram(alert):
                     stats['telegram'] += 1
-            
+
             if 'slack' in channels:
                 if self.send_slack(alert):
                     stats['slack'] += 1
-            
+
+            if 'email' in channels:
+                if self.send_email(alert):
+                    stats['email'] += 1
+
+            if 'webhook' in channels:
+                if self.send_webhook(alert):
+                    stats['webhook'] += 1
+
             if not self._should_notify(alert['rule_id']):
                 stats['skipped'] += 1
         

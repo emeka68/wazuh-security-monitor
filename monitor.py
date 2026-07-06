@@ -21,6 +21,7 @@ from wazuh_client import WazuhClient
 from alert_processor import AlertProcessor
 from threat_reporter import ThreatReporter
 from notifier import Notifier
+from database import AlertDatabase
 
 # Configure logging
 logging.basicConfig(
@@ -36,7 +37,8 @@ load_dotenv()
 class WazuhMonitor:
     """Main monitoring daemon."""
     
-    def __init__(self, use_demo: bool = False, verify_ssl: bool = True):
+    def __init__(self, use_demo: bool = False, verify_ssl: bool = True,
+                 persist: bool = True, db_path: str = None):
         """Initialize monitor."""
         self.use_demo = use_demo
         self.verify_ssl = verify_ssl
@@ -44,6 +46,9 @@ class WazuhMonitor:
         self.processor = AlertProcessor()
         self.reporter = None
         self.notifier = Notifier()
+        self.db = AlertDatabase(db_path) if persist and db_path else (
+            AlertDatabase() if persist else None
+        )
     
     def run_once(self, min_severity: str = 'Medium', max_alerts: int = 100) -> bool:
         """
@@ -82,7 +87,13 @@ class WazuhMonitor:
             
             processed = self.processor.process()
             logger.info(f"Processed {len(processed)} alerts")
-            
+
+            # Persist to history database (deduped by fingerprint)
+            if self.db is not None:
+                new_rows = self.db.save_alerts(processed)
+                logger.info(f"Stored {new_rows} new alerts (history total: "
+                            f"{self.db.total_count()})")
+
             # Filter by severity
             filtered = self.processor.filter_by_severity(min_severity)
             logger.info(f"After severity filter: {len(filtered)} alerts")
@@ -138,7 +149,9 @@ class WazuhMonitor:
               default='Medium', help='Minimum alert severity to process')
 @click.option('--demo', is_flag=True, help='Use demo alerts (offline mode)')
 @click.option('--no-verify-ssl', is_flag=True, help='Disable SSL verification')
-def main(once, interval, min_severity, demo, no_verify_ssl):
+@click.option('--no-db', is_flag=True, help='Disable persisting alerts to the history database')
+@click.option('--db-path', type=str, default=None, help='Path to the SQLite history database')
+def main(once, interval, min_severity, demo, no_verify_ssl, no_db, db_path):
     """
     Wazuh Security Monitor
     
@@ -150,8 +163,9 @@ def main(once, interval, min_severity, demo, no_verify_ssl):
         python monitor.py --interval 30 --min-severity high  # Real API, 30-min interval
     """
     verify_ssl = not no_verify_ssl
-    
-    monitor = WazuhMonitor(use_demo=demo or once, verify_ssl=verify_ssl)
+
+    monitor = WazuhMonitor(use_demo=demo, verify_ssl=verify_ssl,
+                           persist=not no_db, db_path=db_path)
     
     if once:
         success = monitor.run_once(min_severity=min_severity)
