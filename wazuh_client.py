@@ -11,7 +11,7 @@ Handles JWT token refresh, retries, and SSL verification.
 import os
 import requests
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Any
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -87,7 +87,7 @@ class WazuhClient:
             data = response.json()
             self.token = data.get('data', {}).get('token')
             # Token expires in 15 minutes, refresh at 14 minutes
-            self.token_expires = datetime.utcnow() + timedelta(minutes=14)
+            self.token_expires = datetime.now(timezone.utc) + timedelta(minutes=14)
             
             logger.info(f"Successfully authenticated with Wazuh API at {self.host}")
             return True
@@ -98,7 +98,7 @@ class WazuhClient:
     
     def _refresh_token_if_needed(self) -> bool:
         """Refresh token if expired or about to expire."""
-        if not self.token or (self.token_expires and datetime.utcnow() >= self.token_expires):
+        if not self.token or (self.token_expires and datetime.now(timezone.utc) >= self.token_expires):
             return self._authenticate()
         return True
     

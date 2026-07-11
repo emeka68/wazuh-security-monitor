@@ -13,7 +13,7 @@ import json
 import sqlite3
 import logging
 import hashlib
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ class AlertDatabase:
             Number of new rows inserted.
         """
         inserted = 0
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
 
         for alert in alerts:
             fingerprint = self._fingerprint(alert)
@@ -165,7 +165,7 @@ class AlertDatabase:
         Return per-day alert counts for the last `days` days, based on the
         ingestion date. Useful for trend charts.
         """
-        since = (datetime.utcnow() - timedelta(days=days)).isoformat()
+        since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
         rows = self.conn.execute(
             """
             SELECT substr(ingested_at, 1, 10) AS day, COUNT(*) AS n

@@ -9,7 +9,7 @@ Creates HTML and text reports with executive summary, critical alerts, and MITRE
 
 import os
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
 from jinja2 import Template
 
@@ -22,7 +22,7 @@ class ThreatReporter:
     def __init__(self, processor):
         """Initialize reporter with processed alerts."""
         self.processor = processor
-        self.timestamp = datetime.utcnow()
+        self.timestamp = datetime.now(timezone.utc)
     
     def generate_text_summary(self) -> str:
         """Generate plain text summary for notifications."""

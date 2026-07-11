@@ -8,17 +8,22 @@ Sends critical and high severity alerts with rate limiting to prevent spam.
 """
 
 import os
+import re
 import ssl
 import smtplib
 import logging
 import requests
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 from collections import defaultdict
 
 logger = logging.getLogger(__name__)
+
+# Not a full RFC 5322 validator — just enough to catch typos/junk before
+# handing addresses to smtplib, where they'd otherwise fail silently per-run.
+_EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
 
 def _redact_url(url: str) -> str:
@@ -55,10 +60,15 @@ class Notifier:
         self.smtp_user = os.getenv('SMTP_USER')
         self.smtp_password = os.getenv('SMTP_PASSWORD')
         self.email_from = os.getenv('EMAIL_FROM', self.smtp_user)
-        self.email_to = [
-            addr.strip() for addr in os.getenv('EMAIL_TO', '').split(',')
-            if addr.strip()
-        ]
+        self.email_to = []
+        for addr in os.getenv('EMAIL_TO', '').split(','):
+            addr = addr.strip()
+            if not addr:
+                continue
+            if _EMAIL_RE.match(addr):
+                self.email_to.append(addr)
+            else:
+                logger.warning(f"Ignoring malformed EMAIL_TO address: {addr!r}")
 
         self.rate_limit_hours = rate_limit_hours
         self.last_notifications = defaultdict(lambda: None)  # rule_id -> datetime
@@ -69,7 +79,7 @@ class Notifier:
         if last is None:
             return True
         
-        if datetime.utcnow() - last >= timedelta(hours=self.rate_limit_hours):
+        if datetime.now(timezone.utc) - last >= timedelta(hours=self.rate_limit_hours):
             return True
         
         return False
@@ -131,7 +141,7 @@ Time: `{alert['timestamp']}`
             )
             
             if response.status_code == 200:
-                self.last_notifications[alert['rule_id']] = datetime.utcnow()
+                self.last_notifications[alert['rule_id']] = datetime.now(timezone.utc)
                 logger.info(f"Telegram notification sent for alert {alert['rule_id']}")
                 return True
             else:
@@ -198,7 +208,7 @@ Time: `{alert['timestamp']}`
                         'short': True
                     },
                 ],
-                'ts': int(datetime.utcnow().timestamp())
+                'ts': int(datetime.now(timezone.utc).timestamp())
             }]
         }
         
@@ -224,7 +234,7 @@ Time: `{alert['timestamp']}`
             )
             
             if response.status_code == 200:
-                self.last_notifications[alert['rule_id']] = datetime.utcnow()
+                self.last_notifications[alert['rule_id']] = datetime.now(timezone.utc)
                 logger.info(f"Slack notification sent for alert {alert['rule_id']}")
                 return True
             else:
@@ -287,7 +297,7 @@ Time: `{alert['timestamp']}`
                     server.login(self.smtp_user, self.smtp_password)
                 server.sendmail(self.email_from, self.email_to, message.as_string())
 
-            self.last_notifications[alert['rule_id']] = datetime.utcnow()
+            self.last_notifications[alert['rule_id']] = datetime.now(timezone.utc)
             logger.info(f"Email notification sent for alert {alert['rule_id']}")
             return True
 
@@ -330,7 +340,7 @@ Time: `{alert['timestamp']}`
         try:
             response = requests.post(self.generic_webhook, json=payload, timeout=10)
             if response.status_code in (200, 201, 202, 204):
-                self.last_notifications[alert['rule_id']] = datetime.utcnow()
+                self.last_notifications[alert['rule_id']] = datetime.now(timezone.utc)
                 logger.info(f"Webhook notification sent for alert {alert['rule_id']}")
                 return True
             logger.error(f"Webhook error: {response.status_code} "

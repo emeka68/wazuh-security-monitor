@@ -2,7 +2,7 @@
 
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
@@ -31,13 +31,13 @@ def test_should_notify_first_time():
 
 def test_rate_limit_blocks_repeat():
     n = Notifier(rate_limit_hours=1)
-    n.last_notifications['1001'] = datetime.utcnow()
+    n.last_notifications['1001'] = datetime.now(timezone.utc)
     assert n._should_notify('1001') is False
 
 
 def test_rate_limit_expires():
     n = Notifier(rate_limit_hours=1)
-    n.last_notifications['1001'] = datetime.utcnow() - timedelta(hours=2)
+    n.last_notifications['1001'] = datetime.now(timezone.utc) - timedelta(hours=2)
     assert n._should_notify('1001') is True
 
 
@@ -72,7 +72,7 @@ def test_notify_rate_limited_alert_not_sent_to_any_channel(monkeypatch):
     n = Notifier(rate_limit_hours=1)
     n.telegram_token = 'x'
     n.slack_webhook = 'https://hooks.slack.com/services/x'
-    n.last_notifications['1001'] = datetime.utcnow()
+    n.last_notifications['1001'] = datetime.now(timezone.utc)
 
     sent = []
     monkeypatch.setattr(n, 'send_telegram', lambda a: sent.append('telegram') or True)
@@ -90,3 +90,9 @@ def test_redact_url_strips_path_and_query():
     redacted = _redact_url('https://hooks.slack.com/services/T000/B000/xyzsecret')
     assert 'xyzsecret' not in redacted
     assert redacted.startswith('https://hooks.slack.com/')
+
+
+def test_email_to_filters_malformed_addresses(monkeypatch):
+    monkeypatch.setenv('EMAIL_TO', 'ok@example.com, not-an-email, also.ok@sub.example.com,,')
+    n = Notifier()
+    assert n.email_to == ['ok@example.com', 'also.ok@sub.example.com']
