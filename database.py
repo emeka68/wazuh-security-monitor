@@ -28,6 +28,9 @@ class AlertDatabase:
         self.db_path = db_path
         self.conn = sqlite3.connect(self.db_path)
         self.conn.row_factory = sqlite3.Row
+        # WAL mode lets the dashboard (readers) and monitor daemon (writer)
+        # access the database concurrently without SQLITE_BUSY errors.
+        self.conn.execute("PRAGMA journal_mode=WAL")
         self._init_schema()
 
     def _init_schema(self) -> None:
@@ -124,7 +127,7 @@ class AlertDatabase:
         alert['mitre_tactics'] = json.loads(alert.get('mitre_tactics') or '[]')
         return alert
 
-    def get_recent_alerts(self, limit: int = 100,
+    def get_recent_alerts(self, limit: int = 100, offset: int = 0,
                           severity: Optional[str] = None) -> List[Dict[str, Any]]:
         """Return the most recently ingested alerts, newest first."""
         query = "SELECT * FROM alerts"
@@ -132,11 +135,21 @@ class AlertDatabase:
         if severity:
             query += " WHERE severity = ?"
             params.append(severity)
-        query += " ORDER BY ingested_at DESC, id DESC LIMIT ?"
-        params.append(limit)
+        query += " ORDER BY ingested_at DESC, id DESC LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
 
         rows = self.conn.execute(query, params).fetchall()
         return [self._row_to_dict(r) for r in rows]
+
+    def count_alerts(self, severity: Optional[str] = None) -> int:
+        """Count stored alerts, optionally filtered by severity."""
+        if severity:
+            row = self.conn.execute(
+                "SELECT COUNT(*) AS n FROM alerts WHERE severity = ?", (severity,)
+            ).fetchone()
+        else:
+            row = self.conn.execute("SELECT COUNT(*) AS n FROM alerts").fetchone()
+        return row['n']
 
     def get_severity_counts(self) -> Dict[str, int]:
         """Return total stored alert counts grouped by severity."""

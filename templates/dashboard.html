@@ -48,8 +48,16 @@
                       border-radius: 3px 3px 0 0; min-height: 2px; }
         .trend-label { color: #888; font-size: 10px; margin-top: 6px; }
         .trend-count { color: #00d4ff; font-size: 11px; margin-bottom: 4px; }
-        #search { width: 100%; padding: 10px; background: #0f1419; border: 1px solid #333;
-                  border-radius: 6px; color: #e0e0e0; margin-bottom: 12px; }
+        #search { flex: 1; padding: 10px; background: #0f1419; border: 1px solid #333;
+                  border-radius: 6px; color: #e0e0e0; }
+        .toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
+        .btn { display: inline-block; padding: 9px 14px; background: #0f1419;
+               border: 1px solid #333; border-radius: 6px; color: #00d4ff;
+               text-decoration: none; font-size: 13px; white-space: nowrap; }
+        .btn:hover { border-color: #0066cc; }
+        .pagination { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+        .page-label { color: #888; font-size: 12px; }
+        h2 .subtitle { color: #888; font-size: 12px; font-weight: normal; }
         footer { text-align: center; color: #666; font-size: 12px; margin: 24px 0; }
         .empty { color: #888; padding: 16px; text-align: center; }
     </style>
@@ -108,9 +116,12 @@
     </div>
 
     <div class="section">
-        <h2>Recent Alerts</h2>
-        <input type="text" id="search" placeholder="Filter by rule, agent, severity, or source IP…"
-               onkeyup="filterTable()">
+        <h2>Recent Alerts <span class="subtitle">({{ total }} total)</span></h2>
+        <div class="toolbar">
+            <input type="text" id="search" placeholder="Filter by rule, agent, severity, or source IP…"
+                   onkeyup="filterTable()">
+            <a class="btn" href="/api/alerts.csv?limit={{ limit }}{% if severity %}&severity={{ severity }}{% endif %}">Export CSV</a>
+        </div>
         {% if alerts %}
         <table id="alerts-table">
             <thead>
@@ -128,6 +139,15 @@
             {% endfor %}
             </tbody>
         </table>
+        <div class="pagination">
+            {% if has_prev %}
+            <a class="btn" href="?page={{ page - 1 }}&limit={{ limit }}{% if severity %}&severity={{ severity }}{% endif %}">&larr; Prev</a>
+            {% endif %}
+            <span class="page-label">Page {{ page }}</span>
+            {% if has_next %}
+            <a class="btn" href="?page={{ page + 1 }}&limit={{ limit }}{% if severity %}&severity={{ severity }}{% endif %}">Next &rarr;</a>
+            {% endif %}
+        </div>
         {% else %}
         <div class="empty">No alerts stored yet. Run <code>python monitor.py --demo --once</code> to populate the database.</div>
         {% endif %}

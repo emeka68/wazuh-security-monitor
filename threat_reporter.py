@@ -7,6 +7,7 @@ Email: emekaduru09@gmail.com
 Creates HTML and text reports with executive summary, critical alerts, and MITRE coverage.
 """
 
+import os
 import logging
 from datetime import datetime
 from typing import Dict, List, Any, Optional
@@ -65,20 +66,29 @@ THREATS DETECTED
         
         return summary
     
-    def generate_html_report(self, template_path: str = 'templates/report.html') -> str:
-        """Generate HTML report and save to file."""
+    def generate_html_report(self, template_path: str = 'templates/report.html',
+                              output_dir: str = '.') -> str:
+        """Generate HTML report and save to file.
+
+        Args:
+            template_path: Jinja2 template to render.
+            output_dir: Directory the report file is written into.
+        """
         stats = self.processor.get_summary_stats()
         critical_alerts = self.processor.get_critical_alerts()
         high_alerts = self.processor.filter_by_severity('High')
         top_agents = self.processor.get_top_affected_agents(10)
         top_rules = self.processor.get_top_rules(10)
         threat_breakdown = self.processor.group_by_threat()
-        
+
         try:
             with open(template_path, 'r') as f:
                 template_str = f.read()
         except FileNotFoundError:
             logger.warning(f"Template not found at {template_path}, using fallback")
+            template_str = self._get_default_template()
+        except OSError as e:
+            logger.error(f"Could not read template {template_path}: {e}. Using fallback.")
             template_str = self._get_default_template()
         
         template = Template(template_str)
@@ -113,14 +123,19 @@ THREATS DETECTED
         )
         
         # Save report
-        filename = self.timestamp.strftime('wazuh_report_%Y-%m-%d_%H-%M.html')
+        os.makedirs(output_dir, exist_ok=True)
+        filename = os.path.join(
+            output_dir, self.timestamp.strftime('wazuh_report_%Y-%m-%d_%H-%M.html')
+        )
         try:
             with open(filename, 'w') as f:
                 f.write(html)
             logger.info(f"Report saved to {filename}")
-        except IOError as e:
-            logger.error(f"Failed to write report: {e}")
-        
+        except OSError as e:
+            # Re-raise so callers don't mistake a failed write for success.
+            logger.error(f"Failed to write report to {filename}: {e}")
+            raise
+
         return html
     
     def _get_default_template(self) -> str:

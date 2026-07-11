@@ -21,6 +21,19 @@ from collections import defaultdict
 logger = logging.getLogger(__name__)
 
 
+def _redact_url(url: str) -> str:
+    """Return a URL with the path/query stripped so webhook secrets never hit logs."""
+    if not url:
+        return ''
+    scheme_end = url.find('://')
+    if scheme_end == -1:
+        return '<redacted>'
+    host_start = scheme_end + 3
+    host_end = url.find('/', host_start)
+    host = url[host_start:host_end if host_end != -1 else len(url)]
+    return f"{url[:scheme_end]}://{host}/<redacted>"
+
+
 class Notifier:
     """Send notifications to Telegram and Slack."""
     
@@ -124,9 +137,11 @@ Time: `{alert['timestamp']}`
             else:
                 logger.error(f"Telegram API error: {response.status_code}")
                 return False
-                
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Failed to send Telegram notification: {e}")
+
+        except requests.exceptions.RequestException:
+            # Exception messages from requests can embed the request URL
+            # (which contains the bot token) — log without it.
+            logger.error("Failed to send Telegram notification (network/API error)")
             return False
     
     def send_slack(self, alert: Dict) -> bool:
@@ -213,11 +228,13 @@ Time: `{alert['timestamp']}`
                 logger.info(f"Slack notification sent for alert {alert['rule_id']}")
                 return True
             else:
-                logger.error(f"Slack API error: {response.status_code}")
+                logger.error(f"Slack API error: {response.status_code} "
+                             f"({_redact_url(self.slack_webhook)})")
                 return False
-                
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Failed to send Slack notification: {e}")
+
+        except requests.exceptions.RequestException:
+            logger.error(f"Failed to send Slack notification "
+                         f"({_redact_url(self.slack_webhook)})")
             return False
     
     def send_email(self, alert: Dict) -> bool:
@@ -316,11 +333,13 @@ Time: `{alert['timestamp']}`
                 self.last_notifications[alert['rule_id']] = datetime.utcnow()
                 logger.info(f"Webhook notification sent for alert {alert['rule_id']}")
                 return True
-            logger.error(f"Webhook error: {response.status_code}")
+            logger.error(f"Webhook error: {response.status_code} "
+                         f"({_redact_url(self.generic_webhook)})")
             return False
 
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Failed to send webhook notification: {e}")
+        except requests.exceptions.RequestException:
+            logger.error(f"Failed to send webhook notification "
+                         f"({_redact_url(self.generic_webhook)})")
             return False
 
     def notify_critical_alerts(self, alerts: List[Dict], channels: List[str] = None) -> Dict[str, int]:
@@ -351,6 +370,13 @@ Time: `{alert['timestamp']}`
             if alert['severity'] not in ['Critical', 'High']:
                 continue
 
+            # Rate limiting is per rule_id and shared across all channels, so
+            # check it once up front rather than after each channel has
+            # already consumed/reset it.
+            if not self._should_notify(alert['rule_id']):
+                stats['skipped'] += 1
+                continue
+
             if 'telegram' in channels:
                 if self.send_telegram(alert):
                     stats['telegram'] += 1
@@ -366,9 +392,6 @@ Time: `{alert['timestamp']}`
             if 'webhook' in channels:
                 if self.send_webhook(alert):
                     stats['webhook'] += 1
-
-            if not self._should_notify(alert['rule_id']):
-                stats['skipped'] += 1
         
         logger.info(f"Notification stats: {stats}")
         return stats

@@ -80,3 +80,26 @@ def test_daily_trend(db):
     db.save_alerts([_processed()])
     trend = db.get_daily_trend(7)
     assert sum(d['count'] for d in trend) == 1
+
+
+def test_pagination_offset(db):
+    db.save_alerts([_processed(rule_id=str(i)) for i in range(5)])
+    page1 = db.get_recent_alerts(limit=2, offset=0)
+    page2 = db.get_recent_alerts(limit=2, offset=2)
+    assert len(page1) == 2
+    assert len(page2) == 2
+    assert {a['rule_id'] for a in page1}.isdisjoint({a['rule_id'] for a in page2})
+
+
+def test_count_alerts_with_severity_filter(db):
+    db.save_alerts([
+        _processed(severity='Critical', rule_id='1'),
+        _processed(severity='High', rule_id='2'),
+    ])
+    assert db.count_alerts() == 2
+    assert db.count_alerts(severity='Critical') == 1
+
+
+def test_wal_mode_enabled(db):
+    mode = db.conn.execute("PRAGMA journal_mode").fetchone()[0]
+    assert mode.lower() == 'wal'

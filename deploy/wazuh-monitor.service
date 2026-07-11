@@ -1,0 +1,15 @@
+[Unit]
+Description=Wazuh Security Monitor
+After=network.target
+
+[Service]
+Type=simple
+User=wazuh-monitor
+WorkingDirectory=/opt/wazuh-security-monitor
+EnvironmentFile=/opt/wazuh-security-monitor/.env
+ExecStart=/opt/wazuh-security-monitor/.venv/bin/python monitor.py --interval 15 --min-severity high
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

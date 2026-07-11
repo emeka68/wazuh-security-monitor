@@ -1,0 +1,15 @@
+[Unit]
+Description=Wazuh Security Monitor Dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=wazuh-monitor
+WorkingDirectory=/opt/wazuh-security-monitor
+EnvironmentFile=/opt/wazuh-security-monitor/.env
+ExecStart=/opt/wazuh-security-monitor/.venv/bin/python dashboard.py --host 127.0.0.1 --port 5000
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

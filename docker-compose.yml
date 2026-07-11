@@ -1,0 +1,25 @@
+services:
+  monitor:
+    build: .
+    env_file: .env
+    volumes:
+      - alert_data:/app/data
+    restart: unless-stopped
+    entrypoint: ["python", "monitor.py"]
+    command: ["--interval", "15", "--min-severity", "medium", "--report-dir", "/app/data/reports"]
+
+  dashboard:
+    build: .
+    env_file: .env
+    volumes:
+      - alert_data:/app/data
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+    entrypoint: ["python", "dashboard.py"]
+    command: ["--host", "0.0.0.0", "--db-path", "/app/data/wazuh_alerts.db"]
+    depends_on:
+      - monitor
+
+volumes:
+  alert_data:

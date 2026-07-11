@@ -13,8 +13,14 @@ import requests
 import logging
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 logger = logging.getLogger(__name__)
+
+
+class WazuhConfigError(RuntimeError):
+    """Raised when required Wazuh API configuration is missing."""
 
 
 class WazuhClient:
@@ -29,21 +35,39 @@ class WazuhClient:
     - WAZUH_VERIFY_SSL: Verify SSL certs (default: True)
     """
     
-    def __init__(self, host: str = None, port: int = None, 
-                 user: str = None, password: str = None, 
-                 verify_ssl: bool = True):
+    def __init__(self, host: str = None, port: int = None,
+                 user: str = None, password: str = None,
+                 verify_ssl: bool = True, max_retries: int = 3):
         """Initialize Wazuh API client."""
         self.host = host or os.getenv('WAZUH_HOST', 'localhost')
         self.port = port or int(os.getenv('WAZUH_PORT', '55000'))
         self.user = user or os.getenv('WAZUH_USER', 'wazuh')
         self.password = password or os.getenv('WAZUH_PASSWORD')
         self.verify_ssl = verify_ssl
-        
+
+        if not self.password:
+            raise WazuhConfigError(
+                "WAZUH_PASSWORD is not set. Configure it in .env before "
+                "running against a live Wazuh API (use --demo to skip this)."
+            )
+
         self.base_url = f"https://{self.host}:{self.port}"
         self.token = None
         self.token_expires = None
         self.session = requests.Session()
-        
+
+        # Retry transient failures (connection errors, 5xx, throttling) with
+        # exponential backoff instead of dropping the monitoring cycle.
+        retry = Retry(
+            total=max_retries,
+            backoff_factor=1.0,
+            status_forcelist=[429, 500, 502, 503, 504],
+            allowed_methods=['GET', 'POST'],
+        )
+        adapter = HTTPAdapter(max_retries=retry)
+        self.session.mount('https://', adapter)
+        self.session.mount('http://', adapter)
+
         if not self.verify_ssl:
             requests.packages.urllib3.disable_warnings()
     

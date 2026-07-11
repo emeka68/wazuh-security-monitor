@@ -1,58 +1,67 @@
 # Wazuh Security Monitor
 
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![CI](https://github.com/emeka68/wazuh-security-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/emeka68/wazuh-security-monitor/actions/workflows/ci.yml)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-**Automated SIEM alert processing, threat reporting, and notifications for Wazuh deployments.**
+**Automated SIEM alert processing, threat reporting, notifications, and a live dashboard for Wazuh deployments.**
 
-A production-ready Python tool that integrates with Wazuh (open-source SIEM/XDR) REST API to:
-
-- 🔍 **Fetch & Process** security alerts with severity scoring
-- 📊 **Generate Reports** with HTML and text summaries
-- 🔔 **Send Notifications** via Telegram, Slack, Email, and generic webhooks
-- 🎯 **Identify Threats** using pattern matching and MITRE ATT&CK tactics
-- 📈 **Track Metrics** across agents, rules, and threat types
-- 🗄️ **Persist History** to a SQLite database with cross-run deduplication
-- 🖥️ **Web Dashboard** for live alert history, trends, and search
-- 🚀 **Run as Daemon** with configurable monitoring intervals
-
-Perfect for security teams, incident responders, and Upwork portfolios.
+A Python tool that integrates with Wazuh (open-source SIEM/XDR) to fetch
+alerts, score their severity, detect common attack patterns, map them to
+MITRE ATT&CK, persist history to SQLite, and push notifications to
+Telegram, Slack, Email, or a generic webhook — with a Flask dashboard to
+browse everything live.
 
 ---
 
 ## Features
 
-### Alert Processing
-- **Severity Scoring**: Categorizes alerts (Critical, High, Medium, Low)
-- **Threat Detection**: Identifies SSH brute force, privilege escalation, port scans, rootkits, malware
-- **MITRE ATT&CK Mapping**: Tags alerts with tactic categories
-- **Intelligent Grouping**: Alerts grouped by agent, threat type, and source IP
+- 🔍 **Fetch & Process** security alerts with severity scoring, retried
+  automatically against transient Wazuh API failures
+- 🎯 **Identify Threats** using keyword/level pattern matching (SSH brute
+  force, privilege escalation, port scans, rootkits, malware, file integrity)
+- 🧭 **MITRE ATT&CK Mapping** — tags alerts with tactic categories
+- 📊 **Generate Reports** — dark-themed HTML reports and plain-text summaries
+- 🗄️ **Persist History** to a SQLite database with fingerprint-based
+  deduplication across runs
+- 🖥️ **Web Dashboard** — severity counts, 7-day trend, top agents, a
+  searchable/paginated alert table, and CSV export
+- 🔔 **Send Notifications** via Telegram, Slack, Email (SMTP), or a generic
+  webhook (PagerDuty, Microsoft Teams, custom), with per-rule rate limiting
+- 🚀 **Run as Daemon** with configurable monitoring intervals, or as a
+  one-shot run for cron/CI
+- 🐳 **Docker & systemd** deployment files included
+- ✅ **Tested** — pytest suite + GitHub Actions CI on Python 3.9–3.12
 
-### Report Generation
-- **Professional HTML Reports**: Dark theme, executive summary, critical alerts, timelines
-- **Text Summaries**: For notifications and quick reviews
-- **Historical Data**: Timestamped reports saved locally
-- **Top Metrics**: Most affected agents, frequently triggered rules, threat breakdown
+---
 
-### Notifications
-- **Telegram Alerts**: Real-time critical/high severity notifications
-- **Slack Webhooks**: Enterprise notification support
-- **Rate Limiting**: Prevents spam (max 1 notification per rule per hour)
-- **Smart Filtering**: Only notifications for severity thresholds
+## Use Cases
 
-### Monitoring
-- **Daemon Mode**: Runs continuously on configurable intervals
-- **One-Shot Mode**: Manual execution for testing
-- **Demo Mode**: Works offline with sample alerts (no Wazuh server needed)
-- **CLI Options**: Full control over intervals and severity filters
+- **Continuous SOC monitoring** — run as a daemon that polls Wazuh every N
+  minutes, generates a report, and pages the on-call channel for
+  Critical/High alerts.
+- **Scheduled digests** — run via cron or systemd timer to produce a daily/
+  hourly HTML summary for a distribution list, without a human watching a
+  dashboard.
+- **Incident response triage** — pull the live dashboard during an incident
+  to search and filter recent alerts by agent, severity, or source IP, and
+  export the relevant slice to CSV for a report.
+- **Alert-fatigue reduction** — the severity filter and per-rule rate
+  limiting cut down repeat pages for the same noisy rule.
+- **Lightweight alternative to a full SIEM front-end** — teams that already
+  run Wazuh but don't want to stand up a heavier dashboard stack can point
+  this at the Wazuh API and get a searchable history with almost no setup.
+- **Integration glue** — the generic webhook and JSON API make it easy to
+  forward processed, enriched alerts into PagerDuty, Teams, or an internal
+  ticketing system.
 
 ---
 
 ## Installation
 
 ### Prerequisites
-- Python 3.8 or higher
-- Wazuh 4.0+ (manager with REST API enabled)
+- Python 3.9 or higher
+- Wazuh 4.0+ (manager with REST API enabled) — not required for demo mode
 - pip package manager
 
 ### Setup
@@ -65,14 +74,14 @@ cd wazuh-security-monitor
 
 2. **Install dependencies**:
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
 3. **Configure environment variables**:
 ```bash
 cp .env.example .env
-# Edit .env with your Wazuh API credentials
-nano .env
+# Edit .env with your Wazuh API credentials and (optionally) notifier settings
 ```
 
 4. **Verify installation**:
@@ -84,23 +93,40 @@ python monitor.py --demo --once
 
 ## Configuration
 
-### Environment Variables
+All configuration is via environment variables (`.env`); see `.env.example`
+for the full list with comments. Key groups:
 
 ```bash
-# Wazuh API (Required)
-WAZUH_HOST=192.168.1.100        # Wazuh manager IP/hostname
-WAZUH_PORT=55000                # Wazuh API port (default: 55000)
-WAZUH_USER=wazuh                # API username
-WAZUH_PASSWORD=your_password     # API password
-WAZUH_VERIFY_SSL=True            # SSL certificate verification
+# Wazuh API (required for live mode; not needed with --demo)
+WAZUH_HOST=192.168.1.100
+WAZUH_PORT=55000
+WAZUH_USER=wazuh
+WAZUH_PASSWORD=your_password
+WAZUH_VERIFY_SSL=True
 
-# Telegram (Optional)
-TELEGRAM_BOT_TOKEN=your_token    # Get from @BotFather on Telegram
-TELEGRAM_CHAT_ID=your_chat_id    # Your Telegram chat ID
+# Notifications (all optional — configure any combination)
+TELEGRAM_BOT_TOKEN=...
+TELEGRAM_CHAT_ID=...
+SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
+SMTP_HOST=smtp.gmail.com
+SMTP_USER=you@example.com
+SMTP_PASSWORD=...
+EMAIL_TO=soc@example.com,oncall@example.com
+WEBHOOK_URL=https://example.com/hooks/wazuh
 
-# Slack (Optional)
-SLACK_WEBHOOK_URL=https://...    # Incoming webhook URL
+# History database
+WAZUH_DB_PATH=wazuh_alerts.db
+
+# Dashboard (recommended if not strictly localhost-only)
+DASHBOARD_API_KEY=
+
+# Logging
+LOG_LEVEL=INFO
+LOG_FILE=   # enables rotating file logs (10MB x 5 files) in addition to stderr
 ```
+
+Missing `WAZUH_PASSWORD` in live mode fails fast with a clear error at
+startup rather than surfacing later mid-run.
 
 ---
 
@@ -108,42 +134,31 @@ SLACK_WEBHOOK_URL=https://...    # Incoming webhook URL
 
 ### One-Shot Mode (Demo)
 
-Test with sample alerts:
+Runs entirely offline against `demo_alerts.json` — no Wazuh server needed:
 ```bash
 python monitor.py --demo --once
 ```
 
-Output: `wazuh_report_2026-03-20_17-45.html`
-
 ### One-Shot Mode (Live Wazuh)
 
-Fetch real alerts from Wazuh API:
 ```bash
 python monitor.py --once
 python monitor.py --once --min-severity high      # Only High/Critical
-python monitor.py --once --min-severity critical  # Only Critical
+python monitor.py --once --json                    # Also print processed alerts as JSON
 ```
 
 ### Daemon Mode
 
-Run continuously:
 ```bash
-# Every 15 minutes (default)
-python monitor.py
-
-# Every 30 minutes, only Medium+ alerts
+python monitor.py                                   # Every 15 min (default)
 python monitor.py --interval 30 --min-severity medium
-
-# With demo data
-python monitor.py --demo
+python monitor.py --demo                            # Daemon loop with demo data
 ```
 
 ### All Options
 
 ```bash
 python monitor.py --help
-
-Usage: monitor.py [OPTIONS]
 
 Options:
   --once                    Run once and exit
@@ -153,6 +168,8 @@ Options:
   --no-verify-ssl           Disable SSL verification
   --no-db                   Disable persisting alerts to the history database
   --db-path TEXT            Path to the SQLite history database
+  --report-dir TEXT         Directory to write HTML reports into (default: .)
+  --json                    Print processed alerts as JSON to stdout
   --help                    Show this message and exit
 ```
 
@@ -167,15 +184,22 @@ python dashboard.py --port 8080
 python dashboard.py --db-path /path/to/wazuh_alerts.db
 ```
 
-The dashboard shows severity counts, a 7-day trend, top affected agents, and a
-searchable table of recent alerts. It also exposes a small JSON API:
+The dashboard shows severity counts, a 7-day trend, top affected agents, and
+a searchable, paginated table of recent alerts with CSV export. It also
+exposes a small JSON API:
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /` | HTML dashboard |
+| `GET /` | HTML dashboard (supports `?page=`, `?limit=`, `?severity=`) |
 | `GET /api/summary` | Severity counts, trend, and top agents |
-| `GET /api/alerts?limit=100&severity=High` | Recent alerts as JSON |
-| `GET /healthz` | Health check with stored-alert count |
+| `GET /api/alerts?limit=100&offset=0&severity=High` | Recent alerts as JSON |
+| `GET /api/alerts.csv` | Recent alerts as a CSV download |
+| `GET /healthz` | Health check with stored-alert count (always open) |
+
+**If `DASHBOARD_API_KEY` is set**, every endpoint except `/healthz` requires
+it, either as an `X-API-Key` header or `?api_key=` query parameter. If it's
+unset, the dashboard has no authentication — keep it bound to `127.0.0.1` or
+a trusted internal network in that case.
 
 ### Typical Workflows
 
@@ -184,7 +208,7 @@ searchable table of recent alerts. It also exposes a small JSON API:
 python monitor.py --demo --once
 ```
 
-**Production (15-minute checks)**:
+**Production (15-minute checks, page on High+)**:
 ```bash
 python monitor.py --interval 15 --min-severity high
 ```
@@ -202,12 +226,12 @@ python monitor.py --interval 5 --min-severity critical
 
 | Module | Purpose |
 |--------|---------|
-| `wazuh_client.py` | REST API client with JWT auth, token refresh, retries |
+| `wazuh_client.py` | REST API client with JWT auth, token refresh, and retry/backoff on transient errors |
 | `alert_processor.py` | Alert ingestion, severity scoring, threat detection, grouping |
 | `threat_reporter.py` | HTML/text report generation with Jinja2 templates |
 | `notifier.py` | Telegram, Slack, Email, and webhook notifications with rate limiting |
-| `database.py` | SQLite alert-history store with dedup, trends, and aggregation |
-| `dashboard.py` | Flask web dashboard + JSON API over the history database |
+| `database.py` | SQLite alert-history store with dedup, trends, and aggregation (WAL mode) |
+| `dashboard.py` | Flask web dashboard + JSON/CSV API over the history database |
 | `monitor.py` | Main daemon orchestrating all components |
 
 ### Data Flow
@@ -221,42 +245,11 @@ AlertProcessor.add_alerts()
     ↓
 AlertProcessor.process()  (Severity, threats, MITRE)
     ↓
+├─→ AlertDatabase.save_alerts()       → wazuh_alerts.db (deduped history)
 ├─→ ThreatReporter.generate_html_report()  → wazuh_report_*.html
 ├─→ ThreatReporter.generate_text_summary()
-└─→ Notifier.notify_critical_alerts()  → Telegram/Slack
+└─→ Notifier.notify_critical_alerts()  → Telegram / Slack / Email / Webhook
 ```
-
----
-
-## Examples
-
-### Processing Demo Alerts
-
-```bash
-python monitor.py --demo --once
-```
-
-Outputs:
-- `wazuh_report_2026-03-20_17-45.html` - Full interactive HTML report
-- Console logs with statistics
-
-### Integrating with Upwork
-
-This project demonstrates:
-- **SIEM/XDR expertise** with Wazuh integration
-- **Security analysis** with threat detection
-- **Alert fatigue management** via filtering and rate limiting
-- **Reporting for executives** with professional HTML templates
-- **DevOps/automation** with daemon scheduling
-- **Cloud-ready** with environment-based configuration
-
-**Portfolio highlights**:
-- Real-world Wazuh API integration
-- Production-grade Python code structure
-- Error handling and logging
-- CLI with Click
-- Template rendering with Jinja2
-- Webhook integrations (Telegram, Slack)
 
 ---
 
@@ -297,12 +290,8 @@ Alerts automatically tagged with tactics:
 6. **MITRE Coverage** - Tactics detected
 7. **Recommendations** - Actionable guidance
 
-### Sample Output
-
-See `wazuh_report_*.html` after running:
-```bash
-python monitor.py --demo --once
-```
+Reports are written to the current directory by default; use `--report-dir`
+to send them elsewhere (e.g. a shared drive or web-served directory).
 
 ---
 
@@ -310,8 +299,7 @@ python monitor.py --demo --once
 
 ### Telegram
 
-```python
-Notifier sends:
+```
 🚨 Critical Alert
 Rule: [5710] Possible rootkit activity detected
 Agent: prod-db-01 | Source: 203.0.113.45
@@ -334,52 +322,47 @@ Microsoft Teams, or a custom integration.
 
 ### Rate Limiting
 
-- Max 1 notification per rule per hour (configurable)
-- Prevents alert fatigue
-- Tracks last notification timestamp per rule
+- Max 1 notification per rule per hour (configurable via `Notifier(rate_limit_hours=...)`)
+- Applied once per alert, before any channel is dispatched — a rate-limited
+  alert is skipped on every channel, not resent selectively
+- Prevents alert fatigue from noisy, frequently-firing rules
 
 ---
 
 ## Deployment
 
-### Docker Deployment
+### Docker
 
-See `wazuh_deployment_guide.md` for full Docker setup.
-
-### Systemd Daemon (Linux)
-
-Create `/etc/systemd/system/wazuh-monitor.service`:
-
-```ini
-[Unit]
-Description=Wazuh Security Monitor
-After=network.target
-
-[Service]
-Type=simple
-User=wazuh-monitor
-WorkingDirectory=/opt/wazuh-security-monitor
-ExecStart=/usr/bin/python3 /opt/wazuh-security-monitor/monitor.py --interval 15
-Restart=always
-RestartSec=60
-
-[Install]
-WantedBy=multi-user.target
-```
+A `Dockerfile` and `docker-compose.yml` are included, running the monitor
+daemon and dashboard as separate services sharing a volume for the SQLite
+database:
 
 ```bash
-sudo systemctl enable wazuh-monitor
-sudo systemctl start wazuh-monitor
+cp .env.example .env   # fill in credentials
+docker compose up -d
+# Dashboard: http://localhost:5000
+```
+
+### Systemd (Linux, no Docker)
+
+Unit files are provided under `deploy/`:
+
+```bash
+sudo cp deploy/wazuh-monitor.service deploy/wazuh-dashboard.service /etc/systemd/system/
+# Edit WorkingDirectory/ExecStart paths to match your install location
+sudo systemctl daemon-reload
+sudo systemctl enable --now wazuh-monitor wazuh-dashboard
 sudo systemctl status wazuh-monitor
 ```
 
-### Cron Job
-
-Check alerts every 15 minutes:
+### Cron Job (alternative to daemon mode)
 
 ```bash
-*/15 * * * * /usr/bin/python3 /path/to/monitor.py --once >> /var/log/wazuh-monitor.log 2>&1
+*/15 * * * * cd /path/to/wazuh-security-monitor && .venv/bin/python monitor.py --once >> /var/log/wazuh-monitor.log 2>&1
 ```
+
+Or set `LOG_FILE` in `.env` and let the built-in rotating file handler manage
+log size instead of shell redirection.
 
 ---
 
@@ -388,7 +371,6 @@ Check alerts every 15 minutes:
 ### Connection Issues
 
 ```bash
-# Test Wazuh API connectivity
 python -c "from wazuh_client import WazuhClient; c = WazuhClient(); print(c.is_connected())"
 ```
 
@@ -408,21 +390,25 @@ python monitor.py --once --no-verify-ssl
 
 ### No Notifications Sent
 
-1. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`
-2. Test: `curl https://api.telegram.org/botYOUR_TOKEN/getMe`
-3. Check alert severity is High or Critical
+1. Confirm at least one channel's credentials are set (Telegram, Slack, SMTP, or webhook)
+2. Check alert severity is High or Critical — lower severities are never notified
+3. Check the same rule wasn't already notified within the rate-limit window
 
 ---
 
 ## Security Considerations
 
-- ✅ Store credentials in `.env` (not hardcoded)
-- ✅ Add `.env` to `.gitignore`
-- ✅ Use API tokens/passwords with limited scopes
-- ✅ Enable SSL verification in production
-- ✅ Run daemon with minimal privileges
-- ✅ Rotate Telegram bot tokens regularly
-- ✅ Monitor logs for unauthorized access
+- ✅ Credentials live in `.env` (gitignored), never hardcoded
+- ✅ Use API tokens/passwords with limited scopes; enable SSL verification in production
+- ✅ Run the daemon and dashboard under a dedicated, minimally-privileged user (see `deploy/*.service`)
+- ⚠️ **The dashboard has no authentication unless `DASHBOARD_API_KEY` is set.** Bind it to
+  `127.0.0.1` behind a reverse proxy, or set the API key, before exposing it beyond localhost.
+- ⚠️ Never run `dashboard.py --debug` outside local development — Flask's debugger allows
+  arbitrary code execution from the browser.
+- ⚠️ `WEBHOOK_URL` is trusted as configured — only point it at endpoints you control or trust,
+  since the monitor will POST alert data there on every run.
+- ✅ Webhook/Slack URLs (which can embed secrets) are redacted before being written to logs
+- ✅ SQLite runs in WAL mode so the daemon (writer) and dashboard (reader) can run concurrently
 
 ---
 
@@ -430,7 +416,7 @@ python monitor.py --once --no-verify-ssl
 
 - Processes 100 alerts in < 2 seconds
 - HTML report generation < 500ms
-- Telegram/Slack notifications < 1 second each
+- Telegram/Slack/Email/webhook notifications < 1 second each
 - Lightweight memory footprint (~50MB)
 
 ---
@@ -438,7 +424,9 @@ python monitor.py --once --no-verify-ssl
 ## Testing
 
 The project ships with a `pytest` suite covering alert processing, severity
-scoring, threat detection, the SQLite history layer, and notifier rate limiting.
+scoring, threat detection, the SQLite history layer, notifier rate limiting,
+the Wazuh client's config validation, and the dashboard's auth/pagination/CSV
+behavior.
 
 ```bash
 pip install -r requirements.txt
@@ -467,8 +455,8 @@ MIT License - See LICENSE file for details
 
 ## Support & Contact
 
-**Author**: Nnaemeka Duru  
-**Email**: emekaduru09@gmail.com  
+**Author**: Nnaemeka Duru
+**Email**: emekaduru09@gmail.com
 **GitHub**: [@emeka68](https://github.com/emeka68)
 
 ---
@@ -476,15 +464,14 @@ MIT License - See LICENSE file for details
 ## Roadmap
 
 - [x] Database support (SQLite) for alert history
-- [x] Web dashboard with live alerts, trends, and search
+- [x] Web dashboard with live alerts, trends, search, and CSV export
 - [x] Email (SMTP) notifications
 - [x] Generic webhook channel (PagerDuty / Teams / custom)
 - [x] Automated test suite + GitHub Actions CI
-- [ ] PostgreSQL backend option for large deployments
-- [ ] Custom detection rules
-- [ ] Alert correlation engine
+- [x] Docker and systemd deployment files
+- [x] Retry/backoff on Wazuh API calls, rotating file logs, dashboard auth
+- [ ] PostgreSQL backend option for large/multi-process deployments
+- [ ] Custom detection rules (user-defined keyword/level patterns via config)
+- [ ] Alert correlation engine (link related alerts across agents into one incident)
+- [ ] Alert acknowledgment / false-positive marking in the dashboard
 - [ ] Python API client package (PyPI)
-
----
-
-**Wazuh Security Monitor** — Professional SIEM Integration for Incident Response
